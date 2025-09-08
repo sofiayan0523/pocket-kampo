@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>口袋漢方 AI 助理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Noto+Serif+TC:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/4.0.12/marked.min.js"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f9f8f6; /* 維持米白背景色 */
+            color: #5c564d; /* 主要文字顏色改為深褐色 */
+        }
+        h1, .card h2, #tongue-guide-modal h3 {
+            font-family: 'Noto Serif TC', serif; /* 標題使用襯線字體 */
+        }
+        .main-container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        .nav-btn {
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+        .nav-btn.active {
+            color: #5c564d;
+            font-weight: 700;
+            background-color: transparent;
+            border-bottom: 2px solid #8a7d6c; /* 活躍狀態下劃線 */
+        }
+        .nav-btn:not(.active) {
+            color: #8a7d6c;
+            border-bottom: 2px solid transparent;
+        }
+        .card {
+            background-color: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.04); /* 陰影更柔和 */
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+        .form-label {
+            display: block;
+            color: #374151;
+            font-weight: 500;
+            margin-bottom: 8px;
+        }
+        .form-input, .form-textarea, .form-select {
+            width: 100%;
+            border-radius: 8px;
+            border: 1px solid #d1d5db;
+            padding: 10px 12px;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        .form-input:focus, .form-textarea:focus, .form-select:focus {
+            outline: none;
+            border-color: #8a7d6c; /* 主要顏色 */
+            box-shadow: 0 0 0 2px rgba(138, 125, 108, 0.2); /* 主要顏色陰影 */
+        }
+        .btn-primary {
+            background-color: #8a7d6c; /* 主要顏色 */
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 500;
+            transition: background-color 0.3s;
+            width: 100%;
+        }
+        .btn-primary:hover {
+            background-color: #796d5c; /* 主要顏色懸停 */
+        }
+        .btn-secondary {
+            background-color: #e5e7eb;
+            color: #374151;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-weight: 500;
+            transition: background-color 0.3s;
+            flex: 1;
+        }
+        .btn-danger {
+            background-color: #fbd3d3; /* 柔和的紅色 */
+            color: #9b2c2c;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-weight: 500;
+            transition: background-color 0.3s;
+            flex: 1;
+        }
+        .disclaimer {
+            font-size: 0.8rem;
+            color: #6b7280;
+            text-align: center;
+            padding: 12px;
+            border-radius: 8px;
+            background-color: #f3f4f6;
+        }
+        .tag {
+            display: inline-block;
+            background-color: #f5f1ec; /* 淺褐色背景 */
+            color: #796d5c; /* 深褐色文字 */
+            padding: 6px 12px;
+            border-radius: 16px;
+            margin: 4px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 1px solid transparent;
+        }
+        .tag.selected {
+            background-color: #8a7d6c; /* 主要顏色 */
+            color: white;
+            border-color: #8a7d6c;
+        }
+        .accordion-header {
+            cursor: pointer;
+            padding: 16px;
+            background-color: #f9fafb;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .accordion-content {
+            display: none;
+            padding: 16px;
+            border-top: 1px solid #e5e7eb;
+        }
+        .accordion-content.show {
+            display: block;
+        }
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #8a7d6c; /* 主要顏色 */
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .tongue-img {
+            width: 150px;
+            height: 100px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+            margin: 0 auto 8px;
+        }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <!-- 主容器 -->
+    <div class="main-container p-4 md:p-6">
+        
+        <header class="text-center mb-6">
+            <h1 class="text-3xl font-bold text-[#5c564d]">口袋漢方 AI 助理</h1>
+            <p class="text-gray-500 mt-1">您的個人化健康狀態分析與調養夥伴</p>
+        </header>
+
+        <!-- 導航欄 -->
+        <nav class="flex justify-around bg-transparent border-b mb-6">
+            <button id="nav-consult" class="nav-btn active flex-1 py-3 rounded-none">AI 問診</button>
+            <button id="nav-formulas" class="nav-btn flex-1 py-3 rounded-none">我的藥方</button>
+            <button id="nav-history" class="nav-btn flex-1 py-3 rounded-none">歷史紀錄</button>
+        </nav>
+
+        <!-- 主要內容區域 -->
+        <main id="content-area">
+            <!-- AI 問診頁面 -->
+            <div id="consult-view">
+                <form id="symptom-form" class="space-y-6">
+                    <!-- 步驟一 -->
+                    <div class="card">
+                        <h2 class="text-xl font-bold mb-4 text-[#5c564d]">步驟一：主要困擾</h2>
+                        <label class="form-label">請點選您當前最主要的症狀 (可複選)</label>
+                        <div id="symptom-tags" class="flex flex-wrap gap-2 mb-4">
+                            <!-- JS動態生成 -->
+                        </div>
+                        <label class="form-label">或在此簡單描述您的狀況 (選填)</label>
+                        <textarea id="main-complaint-text" class="form-textarea" rows="3" placeholder="例如：最近一週特別容易在後腦勺感到疼痛..."></textarea>
+                    </div>
+                    
+                    <!-- 步驟二 -->
+                    <div class="card">
+                        <h2 class="text-xl font-bold mb-4 text-[#5c564d]">步驟二：生活作息</h2>
+                        <div>
+                            <label class="form-label">飲食習慣</label>
+                            <select id="diet-habit" class="form-select">
+                                <option>請選擇</option>
+                                <option>偏好冷食/涼飲</option>
+                                <option>偏好熱食/溫飲</option>
+                                <option>偏好重口味/油膩</option>
+                                <option>飲食清淡</option>
+                                <option>三餐不定時</option>
+                            </select>
+                        </div>
+                        <div class="mt-4">
+                            <label class="form-label">睡眠品質</label>
+                            <select id="sleep-quality" class="form-select">
+                                <option>請選擇</option>
+                                <option>容易入睡</option>
+                                <option>難以入睡</option>
+                                <option>淺眠多夢</option>
+                                <option>睡醒依然疲勞</option>
+                            </select>
+                        </div>
+                         <div class="mt-4">
+                            <label class="form-label">情緒壓力</label>
+                            <select id="emotional-stress" class="form-select">
+                                <option>請選擇</option>
+                                <option>容易緊張焦慮</option>
+                                <option>情緒起伏大</option>
+                                <option>時常感到壓力</option>
+                                <option>心情低落</option>
+                                <option>心情平穩</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <!-- 步驟三 -->
+                    <div class="card">
+                        <div class="flex justify-between items-center mb-4">
+                             <h2 class="text-xl font-bold text-[#5c564d]">步驟三：身體觀察</h2>
+                             <button type="button" id="tongue-guide-btn" class="text-sm text-[#8a7d6c] font-semibold hover:underline">如何觀察舌象？</button>
+                        </div>
+                       
+                        <div class="space-y-4">
+                            <div>
+                                <label for="tongue-color" class="form-label">1. 舌頭顏色</label>
+                                <select id="tongue-color" class="form-select">
+                                    <option value="正常淡紅">正常淡紅</option>
+                                    <option value="偏淡白">偏淡白 (氣血不足)</option>
+                                    <option value="偏紅">偏紅 (體內有熱)</option>
+                                    <option value="紫暗">紫暗 (血行不暢)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="tongue-shape" class="form-label">2. 舌頭形狀</label>
+                                <select id="tongue-shape" class="form-select">
+                                    <option value="正常">大小正常</option>
+                                    <option value="胖大有齒痕">胖大有齒痕 (濕氣重)</option>
+                                    <option value="瘦小">瘦小薄 (氣血不足)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="form-label">3. 舌苔狀態</label>
+                                <div class="grid grid-cols-2 gap-4">
+                                     <select id="tongue-coating-texture" class="form-select">
+                                        <option value="薄">苔質薄 (正常)</option>
+                                        <option value="厚膩">苔質厚膩 (濕氣/痰濁)</option>
+                                        <option value="無苔或剝落">無苔或剝落 (津液不足)</option>
+                                    </select>
+                                    <select id="tongue-coating-color" class="form-select">
+                                        <option value="白苔">苔色白 (正常/寒)</option>
+                                        <option value="黃苔">苔色黃 (熱)</option>
+                                    </select>
+                                </div>
+                            </div>
+                             <div>
+                                <label for="tongue-moisture" class="form-label">4. 濕潤程度</label>
+                                <select id="tongue-moisture" class="form-select">
+                                    <option value="正常">正常適中</option>
+                                    <option value="濕滑">過於濕滑 (濕/寒)</option>
+                                    <option value="乾燥">乾燥少津 (熱/津液不足)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mt-6">
+                            <label class="form-label">二便狀況 (可複選)</label>
+                            <div id="bowel-movement-tags" class="flex flex-wrap gap-2">
+                                <!-- JS動態生成 -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 步驟四：女性專區 -->
+                    <div class="card">
+                        <h2 class="text-xl font-bold mb-4 text-[#5c564d]">步驟四：女性使用者專區 (可略過)</h2>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="form-label">經期狀況 (可複選)</label>
+                                <div id="menstrual-status-tags" class="flex flex-wrap gap-2">
+                                    <!-- JS動態生成 -->
+                                </div>
+                            </div>
+                            <div>
+                                <label for="menstrual-color" class="form-label">經血顏色</label>
+                                <select id="menstrual-color" class="form-select">
+                                    <option value="無或不適用">無或不適用</option>
+                                    <option value="淡紅色">淡紅色</option>
+                                    <option value="鮮紅色">鮮紅色</option>
+                                    <option value="暗紅色">暗紅色</option>
+                                    <option value="紫暗/黑色">紫暗/黑色</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 步驟五：特殊事項 -->
+                    <div class="card">
+                        <h2 class="text-xl font-bold mb-4 text-[#5c564d]">步驟五：特殊事項 (選填)</h2>
+                        <label for="special-considerations" class="form-label">最近是否有特殊活動或壓力事件？</label>
+                        <textarea id="special-considerations" class="form-textarea" rows="3" placeholder="例如:準備重要考試、高海拔登山、潛水、有一個重大的產品發表會需要準備等。"></textarea>
+                    </div>
+
+                    <button type="submit" class="btn-primary flex items-center justify-center">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                        開始 AI 分析
+                    </button>
+                </form>
+            </div>
+
+            <!-- 我的藥方頁面 -->
+            <div id="formulas-view" class="hidden">
+                 <div class="card">
+                    <h2 class="text-xl font-bold mb-4 text-[#5c564d]">新增藥方</h2>
+                    <form id="add-formula-form" class="space-y-4">
+                        <div>
+                            <label for="formula-name" class="form-label">藥方名称</label>
+                            <input type="text" id="formula-name" class="form-input" required placeholder="例如：葛根湯">
+                        </div>
+                         <div>
+                            <label for="formula-notes" class="form-label">個人筆記 (選填)</label>
+                            <textarea id="formula-notes" class="form-textarea" rows="3" placeholder="例如：感冒初期，有點怕冷的時候吃"></textarea>
+                        </div>
+                        <input type="hidden" id="formula-id">
+                        <button type="submit" id="add-formula-btn" class="btn-primary">新增藥方</button>
+                        <button type="button" id="cancel-edit-btn" class="btn-secondary w-full mt-2 hidden" style="flex: none;">取消編輯</button>
+                    </form>
+                </div>
+                <div class="card mt-6">
+                    <h2 class="text-xl font-bold mb-4 text-[#5c564d]">我的藥方庫</h2>
+                    <div id="formula-list" class="space-y-3">
+                        <!-- JS動態生成 -->
+                        <p class="text-gray-500">尚未新增任何藥方。</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 歷史紀錄頁面 -->
+            <div id="history-view" class="hidden">
+                <div class="card">
+                    <h2 class="text-xl font-bold mb-4 text-[#5c564d]">歷史問診紀錄</h2>
+                    <div id="history-list" class="space-y-3">
+                       <p class="text-gray-500">目前沒有歷史紀錄。</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 分析結果頁面 -->
+            <div id="analysis-view" class="hidden">
+                <div id="loading-state" class="text-center py-10 card">
+                    <div class="loader mx-auto"></div>
+                    <p class="mt-4 text-lg font-medium text-[#5c564d]">AI 正在為您辨證中...</p>
+                    <p class="text-gray-500">請稍候，這可能需要一點時間。</p>
+                </div>
+                <div id="result-state" class="hidden">
+                    <div id="analysis-result-content" class="space-y-4">
+                         <!-- JS動態生成 -->
+                    </div>
+                    <button id="back-to-consult" class="btn-primary w-full mt-6">返回問診</button>
+                    <p class="disclaimer mt-4">免責聲明：本 App 提供的資訊僅供參考，不能取代專業醫師的診斷與建議。若有任何健康問題，請務必諮詢合格的中醫師。</p>
+                </div>
+            </div>
+        </main>
+
+    </div>
+
+    <!-- 免責聲明彈窗 -->
+    <div id="disclaimer-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-lg shadow-xl p-6 max-w-md w-full">
+            <h2 class="text-2xl font-bold text-center mb-4 text-[#5c564d]">使用前請注意</h2>
+            <p class="text-gray-600 mb-6 text-sm">本「口袋漢方 AI 助理」Web App 提供的所有資訊，包括但不限於文字、圖表、圖像與其他內容，皆僅供參考之用，不能取代專業醫師、藥師等合格醫療人員的正式診斷、治療或建議。</p>
+            <p class="text-gray-600 mb-6 text-sm font-semibold">若您有任何健康問題，請務必尋求合格中醫師的專業協助。</p>
+            <button id="agree-btn" class="btn-primary w-full">我已了解並同意</button>
+        </div>
+    </div>
+    
+    <!-- 確認對話框 -->
+    <div id="confirm-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-lg shadow-xl p-6 max-w-sm w-full text-center">
+            <h2 id="confirm-title" class="text-xl font-bold mb-4 text-[#5c564d] font-serif"></h2>
+            <p id="confirm-text" class="text-gray-600 mb-6"></p>
+            <div class="flex justify-center gap-4">
+                <button id="confirm-cancel-btn" class="btn-secondary">取消</button>
+                <button id="confirm-ok-btn" class="btn-danger">確定</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 舌象指南 Modal -->
+    <div id="tongue-guide-modal" class="hidden fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-lg shadow-xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+             <div class="flex justify-between items-center mb-4">
+                <h3 class="text-2xl font-bold text-[#5c564d]">舌象觀察小指南</h3>
+                <button id="close-tongue-guide-btn" class="text-2xl text-gray-500 hover:text-gray-800">&times;</button>
+            </div>
+            <div class="prose max-w-none text-gray-700">
+                <p>舌頭是身體的健康顯示器。一個健康的舌頭應該是「淡紅色、大小適中、有一層薄白苔、濕潤度剛好」。您可以從以下四個指標來觀察：</p>
+                
+                <h4>1. 看顏色 (反映氣血與寒熱)</h4>
+                <div class="flex flex-col md:flex-row items-start gap-4 mb-4">
+                    <img src="http://googleusercontent.com/image_generation_content/3" alt="淡白舌" class="w-32 rounded-lg border">
+                    <div>
+                        <strong>舌色偏淡白：</strong>可能代表氣血不足或身體能量偏低，容易感到疲倦。
+                    </div>
+                </div>
+                 <div class="flex flex-col md:flex-row items-start gap-4">
+                    <img src="http://googleusercontent.com/image_generation_content/5" alt="紅舌" class="w-32 rounded-lg border">
+                    <div>
+                        <strong>舌色偏紅：</strong>可能代表體內有「熱」，例如發炎、感染或水分不足。舌尖偏紅可能與心火旺、思慮多或失眠有關。
+                    </div>
+                </div>
+
+                <h4 class="mt-6">2. 看形狀 (反映體質虛實)</h4>
+                <div class="flex flex-col md:flex-row items-start gap-4">
+                    <img src="http://googleusercontent.com/image_generation_content/2" alt="齒痕舌" class="w-32 rounded-lg border">
+                    <div>
+                        <strong>胖大、有齒痕：</strong>舌頭腫脹，邊緣有牙齒印記。通常代表體內濕氣較重，或脾胃功能較弱，影響了水分的代謝。
+                    </div>
+                </div>
+
+                <h4 class="mt-6">3. 看舌苔 (反映消化與病邪)</h4>
+                 <div class="flex flex-col md:flex-row items-start gap-4 mb-4">
+                    <img src="http://googleusercontent.com/image_generation_content/4" alt="薄白苔" class="w-32 rounded-lg border">
+                    <div>
+                        <strong>苔薄白：</strong>正常狀態。
+                    </div>
+                </div>
+                <div class="flex flex-col md:flex-row items-start gap-4">
+                    <img src="http://googleusercontent.com/image_generation_content/1" alt="黃膩苔" class="w-32 rounded-lg border">
+                    <div>
+                        <strong>苔黃膩：</strong>舌苔厚得看不見底，且顏色發黃。通常代表體內濕熱，消化功能可能不太好。
+                    </div>
+                </div>
+
+                <h4 class="mt-6">4. 看濕潤度 (反映津液狀態)</h4>
+                <ul>
+                    <li><strong>過於濕滑：</strong>舌面口水過多，可能代表體內有「濕」或「寒」。</li>
+                    <li><strong>乾燥少津：</strong>舌面乾燥，甚至有裂紋。通常與體內津液不足或有「熱」有關。</li>
+                </ul>
+
+            </div>
+        </div>
+    </div>
+
+
+    <script type="module">
+        // Gemini API 設定
+        const API_KEY = ""; // 在此處填入您的 API 金鑰（若需要）
+        const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${API_KEY}`;
+        
+        // 頁面元素
+        const views = {
+            consult: document.getElementById('consult-view'),
+            formulas: document.getElementById('formulas-view'),
+            history: document.getElementById('history-view'),
+            analysis: document.getElementById('analysis-view'),
+        };
+        const navButtons = {
+            consult: document.getElementById('nav-consult'),
+            formulas: document.getElementById('nav-formulas'),
+            history: document.getElementById('nav-history'),
+        };
+        
+        // 其他元素
+        const symptomForm = document.getElementById('symptom-form');
+        const analysisResultContent = document.getElementById('analysis-result-content');
+        const loadingState = document.getElementById('loading-state');
+        const resultState = document.getElementById('result-state');
+        const backToConsultBtn = document.getElementById('back-to-consult');
+        const disclaimerModal = document.getElementById('disclaimer-modal');
+        const agreeBtn = document.getElementById('agree-btn');
+        const tongueGuideBtn = document.getElementById('tongue-guide-btn');
+        const tongueGuideModal = document.getElementById('tongue-guide-modal');
+        const closeTongueGuideBtn = document.getElementById('close-tongue-guide-btn');
+        
+        // 藥方管理相關元素
+        const addFormulaForm = document.getElementById('add-formula-form');
+        const formulaList = document.getElementById('formula-list');
+        const formulaNameInput = document.getElementById('formula-name');
+        const formulaNotesInput = document.getElementById('formula-notes');
+        const formulaIdInput = document.getElementById('formula-id');
+        const addFormulaBtn = document.getElementById('add-formula-btn');
+        const cancelEditBtn = document.getElementById('cancel-edit-btn');
+        
+        // 歷史紀錄
+        const historyList = document.getElementById('history-list');
+
+        // 確認對話框元素
+        const confirmModal = document.getElementById('confirm-modal');
+        const confirmTitle = document.getElementById('confirm-title');
+        const confirmText = document.getElementById('confirm-text');
+        const confirmOkBtn = document.getElementById('confirm-ok-btn');
+        const confirmCancelBtn = document.getElementById('confirm-cancel-btn');
+        let confirmCallback = null;
+
+        let userFormulas = [];
+        let consultationHistory = [];
+
+        // 症狀標籤數據
+        const SYMPTOM_TAGS = [
+            '頭痛', '咳嗽', '疲勞', '失眠', '皮膚癢', '消化不良', '肩頸僵硬', '眼睛乾澀',
+            '鼻塞', '喉嚨痛', '腹脹', '便秘', '腹瀉', '頻尿', '水腫', '手腳冰冷'
+        ];
+        const BOWEL_TAGS = ['排便順暢', '便秘', '腹瀉/軟便', '大便黏膩', '小便頻繁', '小便量少'];
+        const MENSTRUAL_TAGS = ['週期準時', '週期提前', '週期延後', '經痛', '血塊多', '經血量少', '經血量多'];
+        
+        // 初始化應用
+        function init() {
+            setupEventListeners();
+            showView('consult');
+            checkFirstVisit();
+            loadData();
+            renderTags('symptom-tags', SYMPTOM_TAGS);
+            renderTags('bowel-movement-tags', BOWEL_TAGS);
+            renderTags('menstrual-status-tags', MENSTRUAL_TAGS);
+            renderFormulas();
+            renderHistory();
+        }
+
+        function checkFirstVisit() {
+            if (!localStorage.getItem('tcmAssistantFirstVisit')) {
+                disclaimerModal.classList.remove('hidden');
+            } else {
+                disclaimerModal.classList.add('hidden');
+            }
+        }
+        
+        // 通用渲染標籤函數
+        function renderTags(containerId, tagsArray) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            container.innerHTML = tagsArray.map(tag => `<span class="tag">${tag}</span>`).join('');
+            container.querySelectorAll('.tag').forEach(tagEl => {
+                tagEl.addEventListener('click', () => {
+                    tagEl.classList.toggle('selected');
+                });
+            });
+        }
+        
+        // 設置事件監聽器
+        function setupEventListeners() {
+            Object.keys(navButtons).forEach(key => {
+                navButtons[key].addEventListener('click', () => showView(key));
+            });
+            symptomForm.addEventListener('submit', handleSymptomSubmit);
+            backToConsultBtn.addEventListener('click', () => showView('consult'));
+
+            agreeBtn.addEventListener('click', () => {
+                localStorage.setItem('tcmAssistantFirstVisit', 'false');
+                disclaimerModal.classList.add('hidden');
+            });
+            
+            tongueGuideBtn.addEventListener('click', () => {
+                tongueGuideModal.classList.remove('hidden');
+            });
+
+            closeTongueGuideBtn.addEventListener('click', () => {
+                tongueGuideModal.classList.add('hidden');
+            });
+
+            // 藥方管理事件
+            addFormulaForm.addEventListener('submit', handleFormulaSubmit);
+            cancelEditBtn.addEventListener('click', cancelEdit);
+        }
+
+        // 切換視圖
+        function showView(viewKey) {
+            Object.keys(views).forEach(key => {
+                views[key].classList.add('hidden');
+            });
+            views[viewKey].classList.remove('hidden');
+
+            Object.keys(navButtons).forEach(key => {
+                navButtons[key].classList.remove('active');
+            });
+            if(navButtons[viewKey]) {
+                navButtons[viewKey].classList.add('active');
+            }
+            window.scrollTo(0, 0);
+        }
+        
+        // 處理症狀提交
+        async function handleSymptomSubmit(e) {
+            e.preventDefault();
+            showView('analysis');
+            loadingState.classList.remove('hidden');
+            resultState.classList.add('hidden');
+
+            // 收集表單數據
+            const selectedTags = Array.from(document.querySelectorAll('#symptom-tags .tag.selected')).map(t => t.textContent);
+            const mainComplaintText = document.getElementById('main-complaint-text').value;
+            const dietHabit = document.getElementById('diet-habit').value;
+            const sleepQuality = document.getElementById('sleep-quality').value;
+            const emotionalStress = document.getElementById('emotional-stress').value;
+            
+            const tongueColor = document.getElementById('tongue-color').value;
+            const tongueShape = document.getElementById('tongue-shape').value;
+            const tongueCoatingTexture = document.getElementById('tongue-coating-texture').value;
+            const tongueCoatingColor = document.getElementById('tongue-coating-color').value;
+            const tongueMoisture = document.getElementById('tongue-moisture').value;
+            const tongueObservation = `顏色: ${tongueColor}, 形狀: ${tongueShape}, 舌苔: ${tongueCoatingTexture} ${tongueCoatingColor}, 濕潤度: ${tongueMoisture}`;
+
+            const bowelMovement = Array.from(document.querySelectorAll('#bowel-movement-tags .tag.selected')).map(t => t.textContent);
+            const menstrualStatusTags = Array.from(document.querySelectorAll('#menstrual-status-tags .tag.selected')).map(t => t.textContent);
+            const menstrualColor = document.getElementById('menstrual-color').value;
+            const specialConsiderations = document.getElementById('special-considerations').value;
+
+            let femaleSpecificInfo = "";
+            if (menstrualStatusTags.length > 0) {
+                femaleSpecificInfo += `狀況: ${menstrualStatusTags.join(', ')}. `;
+            }
+            if (menstrualColor !== '無或不適用') {
+                femaleSpecificInfo += `顏色: ${menstrualColor}.`;
+            }
+
+            const userInput = {
+                mainSymptoms: selectedTags,
+                mainComplaintText,
+                lifestyle: {
+                    diet: dietHabit,
+                    sleep: sleepQuality,
+                    stress: emotionalStress,
+                },
+                bodyObservations: {
+                    tongue: tongueObservation,
+                    bowel: bowelMovement,
+                },
+                femaleSpecific: femaleSpecificInfo.trim() || null,
+                specialConsiderations: specialConsiderations.trim() || null,
+            };
+            
+            // 生成 prompt
+            const prompt = buildPrompt(userInput);
+            
+            try {
+                // 呼叫 Gemini API
+                const response = await callGeminiAPI(prompt);
+                displayAnalysisResult(response);
+                
+                // 儲存紀錄
+                const historyEntry = {
+                    id: Date.now(),
+                    date: new Date().toLocaleString(),
+                    symptoms: userInput.mainSymptoms.join(', ') || userInput.mainComplaintText.substring(0, 20) + '...',
+                    input: userInput,
+                    result: response
+                };
+                consultationHistory.unshift(historyEntry);
+                saveData();
+                renderHistory();
+
+            } catch (error) {
+                console.error("API Call Error:", error);
+                analysisResultContent.innerHTML = `<div class="card text-red-700 bg-red-100"><h3 class="font-bold">分析失敗</h3><p>無法連接到 AI 服務，請稍後再試。錯誤訊息：${error.message}</p></div>`;
+            } finally {
+                loadingState.classList.add('hidden');
+                resultState.classList.remove('hidden');
+            }
+        }
+        
+        // 建立給 AI 的 Prompt
+        function buildPrompt(userInput) {
+            const formulaListText = userFormulas.length > 0
+                ? `這是我目前手邊有的藥方清單，請優先從中推薦：\n${userFormulas.map(f => `- ${f.name} (筆記: ${f.notes || '無'})`).join('\n')}`
+                : "我目前手邊沒有任何現成藥方。";
+
+            return `
+            你是一位專業且有同理心的線上中醫AI助理。請根據以下使用者提供的身體狀況資訊，提供一份結構化、易於理解的個人化漢方調養建議。
+
+            **你的任務與原則：**
+            1.  **安全第一**：在所有建議的開頭，都必須加上一個顯眼的警告：「⚠️ 重要提醒：本建議僅供參考，不能取代專業醫師診斷。若有健康疑慮，請務必諮詢合格中醫師。」
+            2.  **優先推薦個人藥方**：如果使用者提供了藥方庫，請優先從中尋找匹配的藥方進行推薦。若庫中無合適藥方，才推薦外部常見方劑，並明確標示「此為外部建議藥方，您目前並未擁有」。
+            3.  **結構化輸出**：請嚴格按照以下 Markdown 格式輸出，使用 ### 作為大標題，使用粗體字強調關鍵詞：
+                * **綜合體質分析**: 簡要分析使用者當前的體質狀態。
+                * **短期救急策略**: 針對當下最不適症狀的緩解方案。
+                * **長期保養策略**: 調整體質的長期建議。
+            4.  **三大實用方向**：短期與長期策略都必須涵蓋「科學中藥」、「經絡按摩」、「飲食療法」三個具體可執行的方向。
+            5.  **視覺化輔助**：在「經絡按摩」部分，請用文字描述穴位位置，並附上一個 placeholder.co 的圖片連結來示意，格式為 \`![穴位示意圖](https://placehold.co/300x200/e2e8f0/4a5568?text=穴位名稱)\`。
+
+            ---
+            **使用者資訊如下：**
+
+            **個人藥方庫：**
+            ${formulaListText}
+
+            **主要困擾：**
+            - 症狀標籤: ${userInput.mainSymptoms.join(', ') || '無'}
+            - 文字描述: ${userInput.mainComplaintText || '無'}
+
+            **生活作息：**
+            - 飲食習慣: ${userInput.lifestyle.diet}
+            - 睡眠品質: ${userInput.lifestyle.sleep}
+            - 情緒壓力: ${userInput.lifestyle.stress}
+
+            **身體觀察：**
+            - 舌象: ${userInput.bodyObservations.tongue}
+            - 二便狀況: ${userInput.bodyObservations.bowel.join(', ') || '無'}
+            
+            **女性專區：**
+            - 經期狀況: ${userInput.femaleSpecific || '無'}
+
+            **特殊事項：**
+            - ${userInput.specialConsiderations || '無'}
+            ---
+
+            請開始分析並生成建議報告。
+            `;
+        }
+        
+        // 呼叫 Gemini API
+        async function callGeminiAPI(prompt) {
+             const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                tools: [{ "google_search": {} }],
+            };
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+                const errorBody = await response.json();
+                throw new Error(`API request failed with status ${response.status}: ${errorBody.error.message}`);
+            }
+
+            const result = await response.json();
+            if (result.candidates && result.candidates[0].content && result.candidates[0].content.parts[0].text) {
+                return result.candidates[0].content.parts[0].text;
+            } else {
+                 console.warn("Unexpected API response structure:", result);
+                throw new Error("AI 未能生成有效的回覆。");
+            }
+        }
+        
+        // 顯示分析結果
+        function displayAnalysisResult(markdownText) {
+            const htmlContent = marked.parse(markdownText);
+            analysisResultContent.innerHTML = `<div class="card prose max-w-none">${htmlContent}</div>`;
+        }
+
+        // --- 藥方管理邏輯 ---
+        function handleFormulaSubmit(e) {
+            e.preventDefault();
+            const name = formulaNameInput.value.trim();
+            const notes = formulaNotesInput.value.trim();
+            const id = formulaIdInput.value;
+
+            if (!name) return;
+
+            if (id) {
+                // 更新
+                const index = userFormulas.findIndex(f => f.id == id);
+                if (index > -1) {
+                    userFormulas[index] = { ...userFormulas[index], name, notes };
+                }
+            } else {
+                // 新增
+                const newFormula = {
+                    id: Date.now(),
+                    name,
+                    notes
+                };
+                userFormulas.push(newFormula);
+            }
+            
+            saveData();
+            renderFormulas();
+            resetFormulaForm();
+        }
+
+        function renderFormulas() {
+            if (userFormulas.length === 0) {
+                formulaList.innerHTML = `<p class="text-gray-500">尚未新增任何藥方。</p>`;
+                return;
+            }
+            formulaList.innerHTML = userFormulas.map(formula => `
+                <div class="p-4 border rounded-lg flex justify-between items-start bg-gray-50">
+                    <div>
+                        <p class="font-semibold text-gray-800">${formula.name}</p>
+                        <p class="text-sm text-gray-500">${formula.notes || '沒有筆記'}</p>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button class="btn-secondary text-sm" onclick="window.app.editFormula(${formula.id})">編輯</button>
+                        <button class="btn-danger text-sm" onclick="window.app.deleteFormula(${formula.id})">刪除</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        window.app = {
+            editFormula(id) {
+                const formula = userFormulas.find(f => f.id == id);
+                if (formula) {
+                    formulaNameInput.value = formula.name;
+                    formulaNotesInput.value = formula.notes;
+                    formulaIdInput.value = formula.id;
+                    addFormulaBtn.textContent = '更新藥方';
+                    cancelEditBtn.classList.remove('hidden');
+                    window.scrollTo(0, 0);
+                }
+            },
+            deleteFormula(id) {
+                showConfirm('刪除藥方', '您確定要刪除這個藥方嗎？', () => {
+                    userFormulas = userFormulas.filter(f => f.id != id);
+                    saveData();
+                    renderFormulas();
+                });
+            }
+        };
+
+        function cancelEdit() {
+            resetFormulaForm();
+        }
+
+        function resetFormulaForm() {
+            addFormulaForm.reset();
+            formulaIdInput.value = '';
+            addFormulaBtn.textContent = '新增藥方';
+            cancelEditBtn.classList.add('hidden');
+        }
+
+        // --- 歷史紀錄邏輯 ---
+        function renderHistory() {
+             if (consultationHistory.length === 0) {
+                historyList.innerHTML = `<p class="text-gray-500">目前沒有歷史紀錄。</p>`;
+                return;
+            }
+
+            historyList.innerHTML = consultationHistory.map((entry, index) => `
+                <div class="border rounded-lg bg-gray-50">
+                    <div class="accordion-header" onclick="toggleAccordion(${index})">
+                        <div>
+                            <p class="font-semibold text-gray-800">${entry.symptoms}</p>
+                            <p class="text-sm text-gray-500">${entry.date}</p>
+                        </div>
+                        <svg class="w-6 h-6 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                    </div>
+                    <div id="accordion-content-${index}" class="accordion-content">
+                        <div class="prose max-w-none">${marked.parse(entry.result)}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        window.toggleAccordion = (index) => {
+            const content = document.getElementById(`accordion-content-${index}`);
+            const icon = content.previousElementSibling.querySelector('svg');
+            if (content.classList.contains('show')) {
+                content.classList.remove('show');
+                icon.style.transform = 'rotate(0deg)';
+            } else {
+                content.classList.add('show');
+                icon.style.transform = 'rotate(180deg)';
+            }
+        };
+        
+        // --- 確認對話框邏輯 ---
+        function showConfirm(title, text, onOk) {
+            confirmTitle.textContent = title;
+            confirmText.textContent = text;
+            confirmCallback = onOk;
+            confirmModal.classList.remove('hidden');
+
+            confirmOkBtn.onclick = () => {
+                if (confirmCallback) {
+                    confirmCallback();
+                }
+                hideConfirm();
+            };
+
+            confirmCancelBtn.onclick = () => {
+                hideConfirm();
+            };
+        }
+
+        function hideConfirm() {
+            confirmModal.classList.add('hidden');
+            confirmCallback = null;
+        }
+
+
+        // --- 本地儲存 ---
+        function saveData() {
+            localStorage.setItem('tcmUserFormulas', JSON.stringify(userFormulas));
+            localStorage.setItem('tcmConsultationHistory', JSON.stringify(consultationHistory));
+        }
+
+        function loadData() {
+            userFormulas = JSON.parse(localStorage.getItem('tcmUserFormulas')) || [];
+            consultationHistory = JSON.parse(localStorage.getItem('tcmConsultationHistory')) || [];
+        }
+
+        // 啟動 App
+        init();
+
+    </script>
+</body>
+</html>
+
